@@ -2,8 +2,14 @@ let express = require('express');
 let router = express.Router()
 let userController = require('../controllers/users')
 let bcrypt = require('bcrypt');
+let fs = require('fs')
+let path = require('path')
 const { CheckLogin } = require('../utils/authHandler');
+const { ChangePasswordValidator, validatedResult } = require('../utils/validator');
 let jwt = require('jsonwebtoken')
+
+let privateKey = fs.readFileSync(path.join(__dirname, '../private.pem'))
+
 router.post('/register', async function (req, res, next) {
     try {
         let { username, password, email } = req.body;
@@ -12,9 +18,7 @@ router.post('/register', async function (req, res, next) {
         )
         res.send(newUser)
     } catch (error) {
-        res.status(404).send({
-            message: error.message
-        })
+        res.status(404).send({ message: error.message })
     }
 })
 
@@ -23,24 +27,18 @@ router.post('/login', async function (req, res, next) {
         let { username, password } = req.body;
         let user = await userController.GetAnUserByUsername(username);
         if (!user) {
-            res.status(404).send({
-                message: "thong tin dang nhap khong dung"
-            })
+            res.status(404).send({ message: "thong tin dang nhap khong dung" })
             return;
         }
         if (user.lockTime > Date.now()) {
-            res.status(404).send({
-                message: "ban dang bi ban"
-            })
+            res.status(404).send({ message: "ban dang bi ban" })
             return;
         }
         if (bcrypt.compareSync(password, user.password)) {
             user.loginCount = 0;
             await user.save()
-            //let priK = fs.readFileSync('privateKey.pem')
-            let token = jwt.sign({
-                id: user._id
-            }, 'secret', {
+            let token = jwt.sign({ id: user._id }, privateKey, {
+                algorithm: 'RS256',
                 expiresIn: '1d'
             })
             res.send(token)
@@ -51,17 +49,42 @@ router.post('/login', async function (req, res, next) {
                 user.lockTime = Date.now() + 3600 * 1000;
             }
             await user.save()
-            res.status(404).send({
-                message: "thong tin dang nhap khong dung"
-            })
+            res.status(404).send({ message: "thong tin dang nhap khong dung" })
         }
     } catch (error) {
-        res.status(404).send({
-            message: error.message
-        })
+        res.status(404).send({ message: error.message })
     }
 })
+
 router.get('/me', CheckLogin, function (req, res, next) {
-    res.send(req.user)
+    try {
+        res.send(req.user)
+    } catch (e) {
+        console.log('ME ERROR:', e)
+        res.status(500).send({ message: e.message })
+    }
 })
+
+// Đổi mật khẩu - yêu cầu đăng nhập
+router.post('/change-password', CheckLogin, ChangePasswordValidator, validatedResult, async function (req, res, next) {
+    try {
+        let { oldPassword, newPassword } = req.body;
+        let user = req.user;
+
+        // Kiểm tra mật khẩu cũ
+        if (!bcrypt.compareSync(oldPassword, user.password)) {
+            res.status(400).send({ message: "mat khau cu khong dung" })
+            return;
+        }
+
+        // Cập nhật mật khẩu mới (pre-save hook sẽ tự hash)
+        user.password = newPassword;
+        await user.save();
+
+        res.send({ message: "doi mat khau thanh cong" })
+    } catch (error) {
+        res.status(500).send({ message: error.message })
+    }
+})
+
 module.exports = router

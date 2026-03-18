@@ -28,6 +28,16 @@ module.exports = {
         body('avatarUrl').optional().isArray().withMessage("hinh anh khong hop le"),
         body('avatarUrl.*').optional().isURL().withMessage("URL khong hop le")
     ],
+    ChangePasswordValidator: [
+        body('oldPassword').notEmpty().withMessage("oldPassword khong duoc de trong"),
+        body('newPassword').notEmpty().withMessage("newPassword khong duoc de trong").bail().isStrongPassword({
+            minLength: 8,
+            minLowercase: 1,
+            minNumbers: 1,
+            minSymbols: 1,
+            minUppercase: 1
+        }).withMessage("newPassword phai co it nhat 8 ki tu trong do co it nhat: 1 ki tu hoa, 1 ki tu thuong, 1 ki tu dac biet va 1 ki tu so"),
+    ],
     ModifyAnUserValidator: [
         body('email').optional().isEmail().withMessage("email sai dinh dang"),
         body('username').isEmpty().withMessage("username khong duoc cap nhat"),

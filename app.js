@@ -1,3 +1,4 @@
+require('dotenv').config()
 var createError = require('http-errors');
 var express = require('express');
 var path = require('path');
@@ -15,6 +16,10 @@ app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'hbs');
 
 app.use(logger('dev'));
+app.use(function (req, res, next) {
+  console.log('>>> REQUEST:', req.method, req.path, 'AUTH:', req.headers.authorization ? req.headers.authorization.substring(0, 20) : 'none');
+  next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
@@ -29,7 +34,7 @@ app.use('/api/v1/categories', require('./routes/categories'))
 app.use('/api/v1/auth', require('./routes/auth'))
 
 
-mongoose.connect('mongodb://localhost:27017/NNPTUD-C4');
+mongoose.connect(process.env.MONGODB_URI);
 mongoose.connection.on('connected', function () {
   console.log("connected");
 })
@@ -46,13 +51,7 @@ app.use(function (req, res, next) {
 
 // error handler
 app.use(function (err, req, res, next) {
-  // set locals, only providing error in development
-  res.locals.message = err.message;
-  res.locals.error = req.app.get('env') === 'development' ? err : {};
-
-  // render the error page
-  res.status(err.status || 500);
-  res.render('error');
+  res.status(err.status || 500).send({ message: err.message });
 });
 
 module.exports = app;
